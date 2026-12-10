@@ -32,8 +32,8 @@ export function FlourCard() {
         ) : !hasBlend ? (
           <p className="mt-4 rounded-xl border border-dashed px-4 py-4 text-center text-sm text-muted-foreground">
             Nessuna miscela: scegli le farine nella scheda{" "}
-            <Link to="/impasto" className="font-medium text-foreground underline underline-offset-4">
-              Impasto
+            <Link to="/oggi" className="font-medium text-foreground underline underline-offset-4">
+              Oggi
             </Link>
             .
           </p>

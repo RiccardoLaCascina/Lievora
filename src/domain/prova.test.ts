@@ -70,7 +70,7 @@ describe("rateTrial (momento 2, dopo la cottura)", () => {
 describe("utilità", () => {
   it("farine usate anche solo da un prefermento", () => {
     const d = { ...dough(), flourBlend: [{ flourId: "A", percent: 100 }] };
-    d.preferments = [{ id: "p", type: "biga", weight: 450, hydration: 45, yeast: 3, flourBlend: [{ flourId: "B", percent: 100 }] }];
+    d.preferments = [{ id: "p", type: "biga", weight: 450, hydration: 45, yeast: 3, flourPercent: 30, yeastPercent: 1, hours: 16, temp: 18, flourBlend: [{ flourId: "B", percent: 100 }] }];
     expect(floursUsedBy(d, [A, B, C]).map((f) => f.id)).toEqual(["A", "B"]);
   });
   it("scarto della temperatura finale: misurata − voluta", () => {

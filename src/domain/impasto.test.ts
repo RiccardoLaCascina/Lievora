@@ -50,7 +50,7 @@ describe("computeComposition", () => {
   });
 
   it("il lievito madre non porta lievito di birra", () => {
-    const c = computeComposition(base({ preferments: [{ ...createPreferment("lmSolid"), yeast: 10 }] }));
+    const c = computeComposition(base({ preferments: [{ ...createPreferment("lmSolid"), weight: 200, yeast: 10 }] }));
     expect(c.prefermentYeast).toBe(0);
     expect(c.sourdoughWeight).toBe(200);
   });

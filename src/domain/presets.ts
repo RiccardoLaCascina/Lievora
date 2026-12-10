@@ -13,19 +13,48 @@ export const FLOUR_TYPE_LABEL: Record<FlourType, string> = {
 
 type PrefermentPreset = {
   label: string;
-  weight: number;
+  /** vedi PrefermentSchema.flourPercent */
+  flourPercent: number;
   hydration: number;
-  yeast: number;
+  /** lievito fresco, % sulla farina del prefermento */
+  yeastPercent: number;
+  hours: number;
+  temp: number;
   /** lievito madre: lievita da solo, niente lievito di birra */
   sourdough: boolean;
+  /** suggerimento sulla dose di lievito */
+  yeastHint: string;
 };
 
 export const PREFERMENT_PRESETS: Record<PrefermentType, PrefermentPreset> = {
-  biga: { label: "Biga", weight: 450, hydration: 45, yeast: 3, sourdough: false },
-  poolish: { label: "Poolish", weight: 400, hydration: 100, yeast: 0.4, sourdough: false },
-  lmSolid: { label: "Lievito madre solido", weight: 200, hydration: 50, yeast: 0, sourdough: true },
-  lmLiquid: { label: "Lievito madre liquido", weight: 200, hydration: 100, yeast: 0, sourdough: true },
-  custom: { label: "Altro prefermento", weight: 200, hydration: 60, yeast: 0, sourdough: false },
+  biga: { label: "Biga", flourPercent: 30, hydration: 45, yeastPercent: 1, hours: 16, temp: 18, sourdough: false, yeastHint: "di solito 1 % (16–18 h a 16–18 °C)" },
+  poolish: { label: "Poolish", flourPercent: 20, hydration: 100, yeastPercent: 0.2, hours: 16, temp: 18, sourdough: false, yeastHint: "0,1–0,2 % per 12–16 h, 1 % per 3–4 h" },
+  lmSolid: { label: "Lievito madre solido", flourPercent: 20, hydration: 50, yeastPercent: 0, hours: 4, temp: 26, sourdough: true, yeastHint: "" },
+  lmLiquid: { label: "Lievito madre liquido", flourPercent: 20, hydration: 100, yeastPercent: 0, hours: 3, temp: 26, sourdough: true, yeastHint: "" },
+  custom: { label: "Altro prefermento", flourPercent: 15, hydration: 60, yeastPercent: 0.5, hours: 12, temp: 18, sourdough: false, yeastHint: "" },
+};
+
+/** Tempi tipici di maturazione da scegliere al volo. */
+export const PREFERMENT_TIMINGS: Record<"yeasted" | "sourdough", { hours: number; temp: number; label: string }[]> = {
+  yeasted: [
+    { hours: 16, temp: 18, label: "16 h a 18 °C" },
+    { hours: 18, temp: 16, label: "18 h a 16 °C" },
+    { hours: 24, temp: 4, label: "24 h in frigo a 4 °C" },
+  ],
+  sourdough: [
+    { hours: 3, temp: 28, label: "3 h a 28 °C" },
+    { hours: 4, temp: 26, label: "4 h a 26 °C" },
+    { hours: 12, temp: 18, label: "12 h a 18 °C" },
+  ],
+};
+
+/** Cosa fare per preparare il prefermento, per il programma. */
+export const PREFERMENT_ACTION: Record<PrefermentType, string> = {
+  biga: "Prepara la biga",
+  poolish: "Prepara il poolish",
+  lmSolid: "Rinfresca il lievito madre",
+  lmLiquid: "Rinfresca il lievito madre liquido",
+  custom: "Prepara il prefermento",
 };
 
 /** Nome breve per i pulsanti "aggiungi". */
@@ -65,9 +94,21 @@ export function isSourdough(type: PrefermentType): boolean {
   return PREFERMENT_PRESETS[type].sourdough;
 }
 
+/** Nuovo prefermento con i valori tipici; i grammi li calcola la ricetta (applyRecipe). */
 export function createPreferment(type: PrefermentType): Preferment {
   const p = PREFERMENT_PRESETS[type];
-  return { id: newId(), type, weight: p.weight, hydration: p.hydration, yeast: p.yeast, flourBlend: [] };
+  return {
+    id: newId(),
+    type,
+    weight: null,
+    hydration: p.hydration,
+    yeast: null,
+    flourPercent: p.flourPercent,
+    yeastPercent: p.sourdough ? null : p.yeastPercent,
+    hours: p.hours,
+    temp: p.temp,
+    flourBlend: [],
+  };
 }
 
 /** Nuova farina vuota per il modulo di inserimento. */
@@ -151,6 +192,6 @@ export function createDefaultDough(now: Date = new Date()): Dough {
     ambientTemp: null,
     ambientHumidity: null,
     plan: { mode: "forward", targetReady: "", adapt: "yeast" },
-    recipe: { mode: "percent", pieces: 6, hydration: 65, salt: 2.8, fat: 0 },
+    recipe: { mode: "percent", sizing: "pieces", pieces: 6, totalWeight: null, hydration: 65, salt: 2.8, fat: 0, yeast: 0.2 },
   };
 }

@@ -1,48 +1,70 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Clock, Trash2 } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { BlendEditor } from "./BlendEditor";
 import { Button } from "@/components/ui/button";
 import { NumberField } from "@/components/form/NumberField";
 import { SelectField } from "@/components/form/SelectField";
 import { PREFERMENT_TYPES, type Preferment } from "@/domain/model";
-import { PREFERMENT_PRESETS, isSourdough } from "@/domain/presets";
-import { fmt } from "@/domain/format";
+import { PREFERMENT_PRESETS, PREFERMENT_TIMINGS, isSourdough } from "@/domain/presets";
+import { fmt, fmtGrams } from "@/domain/format";
+import { formatScheduleTime } from "@/domain/programma";
 import { useDoughAnalysis, useDoughStore } from "@/state/doughStore";
+import { cn } from "@/lib/utils";
 
 /** La voce scelta prende il colore principale, così si vede subito quale è attiva. */
 const TOGGLE_ITEM =
   "h-11 flex-1 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground";
 
-const TYPE_OPTIONS =PREFERMENT_TYPES.map((t) => ({ value: t, label: PREFERMENT_PRESETS[t].label }));
+const TYPE_OPTIONS = PREFERMENT_TYPES.map((t) => ({ value: t, label: PREFERMENT_PRESETS[t].label }));
 
+/** Come chiamarlo nelle frasi: articolo giusto e verbo al femminile o al maschile. */
+const WORDS: Record<Preferment["type"], { the: string; short: string; prepare: string }> = {
+  biga: { the: "la biga", short: "biga", prepare: "Preparala" },
+  poolish: { the: "il poolish", short: "poolish", prepare: "Preparalo" },
+  lmSolid: { the: "il lievito madre", short: "lievito madre", prepare: "Rinfrescalo" },
+  lmLiquid: { the: "il lievito madre", short: "lievito madre", prepare: "Rinfrescalo" },
+  custom: { the: "il prefermento", short: "prefermento", prepare: "Preparalo" },
+};
+
+/**
+ * Un prefermento, tutto in percentuale: quanto (sulla farina totale), idratazione, lievito,
+ * quanto matura. Sotto: quando prepararlo e cosa pesare.
+ */
 export function PrefermentCard({ preferment: p }: { preferment: Preferment }) {
   const update = useDoughStore((s) => s.updatePreferment);
   const changeType = useDoughStore((s) => s.changePrefermentType);
   const remove = useDoughStore((s) => s.removePreferment);
-  const breakdown = useDoughAnalysis().composition.preferments.find((b) => b.id === p.id);
+  const a = useDoughAnalysis();
+  const breakdown = a.composition.preferments.find((b) => b.id === p.id);
+  const prep = a.schedule?.preferments.find((x) => x.id === p.id);
   const sourdough = isSourdough(p.type);
+  const preset = PREFERMENT_PRESETS[p.type];
+  const name = preset.label.toLowerCase();
+  const words = WORDS[p.type];
   const mainBlend = useDoughStore((s) => s.dough.flourBlend);
   // "Miscela propria" resta selezionata anche mentre è ancora vuota (finché il pizzaiolo sceglie le farine).
   const [ownEmpty, setOwnEmpty] = useState(false);
   const ownBlend = p.flourBlend.length > 0 || ownEmpty;
+  const timings = PREFERMENT_TIMINGS[sourdough ? "sourdough" : "yeasted"];
 
   return (
     <div className="rounded-xl border border-l-4 border-l-preferment bg-muted/40 p-3">
       <div className="mb-3 flex items-end gap-2">
-        <SelectField
-          ariaLabel="Tipo di prefermento"
-          value={p.type}
-          options={TYPE_OPTIONS}
-          onChange={(t) => changeType(p.id, t)}
-          className="flex-1"
-        />
+        <SelectField ariaLabel="Tipo di prefermento" value={p.type} options={TYPE_OPTIONS} onChange={(t) => changeType(p.id, t)} className="flex-1" />
         <Button type="button" variant="ghost" size="icon" className="size-12 text-muted-foreground" aria-label="Rimuovi prefermento" onClick={() => remove(p.id)}>
           <Trash2 className="size-5" />
         </Button>
       </div>
+
       <div className="grid grid-cols-2 gap-3">
-        <NumberField label="Peso totale" unit="g" value={p.weight} onChange={(v) => update(p.id, { weight: v })} />
+        <NumberField
+          label={sourdough ? "Lievito madre" : `Farina in ${words.short}`}
+          unit="%"
+          value={p.flourPercent}
+          onChange={(v) => update(p.id, { flourPercent: v })}
+          hint={sourdough ? "peso sulla farina totale" : "della farina totale"}
+        />
         <NumberField
           label="Idratazione"
           unit="%"
@@ -50,8 +72,64 @@ export function PrefermentCard({ preferment: p }: { preferment: Preferment }) {
           onChange={(v) => update(p.id, { hydration: v })}
           hint={p.hydration ? `${fmt(p.hydration)} g d’acqua ogni 100 g di farina` : "acqua ogni 100 g di farina"}
         />
-        {!sourdough && <NumberField label="Lievito fresco" unit="g" value={p.yeast} onChange={(v) => update(p.id, { yeast: v })} />}
+        {!sourdough && (
+          <NumberField
+            label="Lievito fresco"
+            unit="%"
+            value={p.yeastPercent}
+            onChange={(v) => update(p.id, { yeastPercent: v })}
+            hint={preset.yeastHint || `sulla farina del ${words.short}`}
+          />
+        )}
       </div>
+
+      <p className="mt-4 mb-2 text-sm font-medium">{sourdough ? "Dall’ultimo rinfresco all’impasto" : "Quanto matura"}</p>
+      <div className="flex flex-wrap gap-2">
+        {timings.map((t) => {
+          const on = p.hours === t.hours && p.temp === t.temp;
+          return (
+            <Button
+              key={t.label}
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-pressed={on}
+              className={cn("rounded-full", on && "border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")}
+              onClick={() => update(p.id, { hours: t.hours, temp: t.temp })}
+            >
+              {t.label}
+            </Button>
+          );
+        })}
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <NumberField label="Ore" unit="h" value={p.hours} onChange={(v) => update(p.id, { hours: v })} />
+        <NumberField label="Temperatura" unit="°C" allowNegative value={p.temp} onChange={(v) => update(p.id, { temp: v })} />
+      </div>
+
+      <p className="mt-3 flex items-start gap-2 rounded-lg bg-card px-3 py-2.5 text-sm">
+        <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
+        {prep ? (
+          <span>
+            {words.prepare} <strong className="tabular-nums">{formatScheduleTime(prep.at)}</strong>: {fmt(prep.hours, 1)} h prima di
+            impastare.
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Scrivi in “Com’è la giornata” quando ti serve l’impasto: ti dico quando prepararlo.</span>
+        )}
+      </p>
+
+      {breakdown && breakdown.flour > 0 && (
+        <div className="mt-3">
+          <p className="mb-1 text-sm font-medium">Da pesare per {words.the}</p>
+          <dl className="grid grid-cols-3 gap-2 text-center text-sm tabular-nums">
+            <Weight label="Farina" value={`${fmt(breakdown.flour)} g`} />
+            <Weight label="Acqua" value={`${fmt(breakdown.water)} g`} />
+            {sourdough ? <Weight label="Totale" value={`${fmt(breakdown.flour + breakdown.water)} g`} /> : <Weight label="Lievito" value={`${fmtGrams(breakdown.yeast)} g`} />}
+          </dl>
+        </div>
+      )}
+
       <div className="mt-4">
         <p className="mb-2 text-sm text-muted-foreground">Farina del prefermento</p>
         <ToggleGroup
@@ -82,19 +160,21 @@ export function PrefermentCard({ preferment: p }: { preferment: Preferment }) {
           <BlendEditor
             parts={p.flourBlend}
             onChange={(parts) => update(p.id, { flourBlend: parts })}
-            context={`del prefermento ${PREFERMENT_PRESETS[p.type].label.toLowerCase()}`}
+            context={`del prefermento ${name}`}
             emptyText="Scegli le farine di questo prefermento (es. biga 100 % manitoba)."
             totalGrams={breakdown?.flour}
           />
         )}
       </div>
+    </div>
+  );
+}
 
-      {breakdown && (
-        <p className="mt-3 text-sm text-muted-foreground tabular-nums">
-          Contiene {fmt(breakdown.flour)} g di farina e {fmt(breakdown.water)} g di acqua
-          {breakdown.yeast > 0 && `, lievito ${fmt(breakdown.yeastPercent, 2)} % sulla sua farina`}
-        </p>
-      )}
+function Weight({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg bg-card px-1 py-1.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="font-bold">{value}</dd>
     </div>
   );
 }

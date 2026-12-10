@@ -1,6 +1,6 @@
 import type { Dough, Flag, Flour } from "./model";
 import { blendFlags, blendProfile, flourDistribution, resolveEffectiveW } from "./miscela";
-import { MIXERS } from "./presets";
+import { MIXERS, PREFERMENT_ACTION } from "./presets";
 import { fmt, percent } from "./format";
 import { DRY_TO_FRESH, bakersTable, compositionFlags, computeComposition, grams, hydrationNote, portion } from "./impasto";
 import { MIN_RELIABLE_EQUIVALENT_HOURS, maturationSummary, suggestedFreshYeastPercent } from "./lievito";
@@ -93,7 +93,12 @@ export function analyzeDough(d: Dough, flours: Flour[] = [], { floursLoaded = tr
     recommendedW: w,
     flours: { distribution, profile, flags: flourFlags, effectiveW, loading },
     maturationFlags,
-    schedule: buildPlan(d.plan, d.start, maturation.phases),
+    schedule: buildPlan(
+      d.plan,
+      d.start,
+      maturation.phases,
+      d.preferments.map((p) => ({ id: p.id, label: PREFERMENT_ACTION[p.type], hours: grams(p.hours), temp: p.temp ?? 20 })),
+    ),
     planningFlags: planningFlags(maturation.phases, d.ambientTemp, d.ambientHumidity, d.plan.adapt),
   };
 }

@@ -1,11 +1,11 @@
 import { useMemo } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { DoughSchema, type Dough, type Phase, type Plan, type Preferment, type PrefermentType, type Recipe, type RecipeMode } from "@/domain/model";
-import { applyRecipe, recipeFromGrams } from "@/domain/ricetta";
+import { DoughSchema, type Dough, type Phase, type Plan, type Preferment, type PrefermentType, type Recipe, type YeastType } from "@/domain/model";
+import { applyRecipe, toPercentRecipe } from "@/domain/ricetta";
+import { DRY_TO_FRESH } from "@/domain/impasto";
 import {
   PHASE_PRESETS,
-  PREFERMENT_PRESETS,
   createDefaultDough,
   createPhaseFromPreset,
   createPreferment,
@@ -44,15 +44,15 @@ type DoughState = {
   setField: <K extends ScalarKey>(key: K, value: Dough[K]) => void;
   addPreferment: (type: PrefermentType) => void;
   updatePreferment: (id: string, patch: Partial<Omit<Preferment, "id">>) => void;
-  /** Cambiando tipo, idratazione e lievito tornano ai valori tipici del nuovo prefermento. */
+  /** Cambiando tipo, quota, idratazione, lievito e tempi tornano ai valori tipici del nuovo prefermento. */
   changePrefermentType: (id: string, type: PrefermentType) => void;
   removePreferment: (id: string) => void;
   addPhase: (preset: (typeof PHASE_PRESETS)[number]) => void;
   setPlan: (patch: Partial<Plan>) => void;
   /** Cambia panetti o percentuali della ricetta (i grammi si ricalcolano da soli). */
   setRecipe: (patch: Partial<Omit<Recipe, "mode">>) => void;
-  /** Passa da "ricetta in percentuale" a "grammi a mano" e viceversa, senza far cambiare l'impasto. */
-  setRecipeMode: (mode: RecipeMode) => void;
+  /** Cambia tipo di lievito convertendo la percentuale (1 g di secco ≈ 3 g di fresco). */
+  setYeastType: (type: YeastType) => void;
   updatePhase: (id: string, patch: Partial<Omit<Phase, "id">>) => void;
   removePhase: (id: string) => void;
   reset: () => void;
@@ -60,7 +60,8 @@ type DoughState = {
   loadDough: (d: Dough) => void;
 };
 
-const initialDough = (): Dough => readLegacyDraft() ?? createDefaultDough();
+/** Le ricette scritte "a grammi" dalle versioni precedenti diventano in percentuale (stesso impasto). */
+const initialDough = (): Dough => toPercentRecipe(readLegacyDraft() ?? createDefaultDough());
 
 export const useDoughStore = create<DoughState>()(
   persist(
@@ -75,26 +76,32 @@ export const useDoughStore = create<DoughState>()(
         updatePreferment: (id, p) => patch((d) => ({ preferments: d.preferments.map((x) => (x.id === id ? { ...x, ...p } : x)) })),
         changePrefermentType: (id, type) =>
           patch((d) => ({
-            preferments: d.preferments.map((x) =>
-              x.id === id ? { ...x, type, hydration: PREFERMENT_PRESETS[type].hydration, yeast: PREFERMENT_PRESETS[type].yeast } : x,
-            ),
+            // il nuovo tipo riparte dai suoi valori tipici (id e miscela restano)
+            preferments: d.preferments.map((x) => (x.id === id ? { ...createPreferment(type), id, flourBlend: x.flourBlend } : x)),
           })),
         removePreferment: (id) => patch((d) => ({ preferments: d.preferments.filter((x) => x.id !== id) })),
         addPhase: (preset) => patch((d) => ({ phases: [...d.phases, createPhaseFromPreset(preset)] })),
         setPlan: (p) => patch((d) => ({ plan: { ...d.plan, ...p } })),
         setRecipe: (p) => patch((d) => ({ recipe: { ...d.recipe, ...p } })),
-        setRecipeMode: (mode) =>
-          patch((d) => ({ recipe: mode === "percent" ? { ...d.recipe, ...recipeFromGrams(d), mode } : { ...d.recipe, mode } })),
+        setYeastType: (type) =>
+          patch((d) => {
+            const y = d.recipe.yeast;
+            const factor = d.yeastType === "fresh" && type === "dry" ? 1 / DRY_TO_FRESH : d.yeastType === "dry" && type === "fresh" ? DRY_TO_FRESH : 1;
+            const yeast = y == null ? y : Math.round(y * factor * 1000) / 1000;
+            return { yeastType: type, recipe: { ...d.recipe, yeast } };
+          }),
         updatePhase: (id, p) => patch((d) => ({ phases: d.phases.map((x) => (x.id === id ? { ...x, ...p } : x)) })),
         removePhase: (id) => patch((d) => ({ phases: d.phases.filter((x) => x.id !== id) })),
         reset: () => set({ dough: applyRecipe(createDefaultDough()) }),
         loadDough: (d) =>
           set({
-            dough: DoughSchema.parse({
-              ...structuredClone(d),
-              start: nextQuarterHour(),
-              plan: { ...d.plan, targetReady: "" },
-            }),
+            dough: toPercentRecipe(
+              DoughSchema.parse({
+                ...structuredClone(d),
+                start: nextQuarterHour(),
+                plan: { ...d.plan, targetReady: "" },
+              }),
+            ),
           }),
       };
     },
@@ -109,7 +116,7 @@ export const useDoughStore = create<DoughState>()(
         const parsed = DoughSchema.safeParse((persisted as { dough?: unknown } | undefined)?.dough);
         if (!parsed.success) return current;
         const dough = parsed.data.start ? parsed.data : { ...parsed.data, start: nextQuarterHour() };
-        return { ...current, dough };
+        return { ...current, dough: toPercentRecipe(dough) };
       },
     },
   ),

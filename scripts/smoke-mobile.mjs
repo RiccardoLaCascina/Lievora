@@ -81,38 +81,83 @@ await sleep(500);
 
 const report = {};
 report.avvio = await summary();
-await shot("1-impasto");
+await shot("1-oggi");
 
-// ricetta in percentuale (predefinita): 8 panetti invece di 6 → i grammi si ricalcolano
+// ricetta in percentuale: 8 panetti invece di 6 → i grammi si ricalcolano
 await typeInto("Panetti", "8");
 await sleep(200);
 report.dopo8Panetti = await summary();
+
+// impasto totale: 5 kg
+await clickText("Impasto totale");
+await sleep(200);
+report.totaleDopoCambioModo = await valueOf("Impasto totale");
+await typeInto("Impasto totale", "5000");
+await sleep(200);
+report.dopo5kg = await summary();
 
 await clickText("Biga");
 await sleep(300);
 report.prefermentiDopoBiga = await evaluate(`document.querySelectorAll('[aria-label="Rimuovi prefermento"]').length`);
 report.dopoBiga = await summary();
-await shot("2-impasto-con-biga");
+report.daPesare = await evaluate(`[...document.querySelectorAll("table")].at(-1)?.innerText.replace(/\\s+/g, " ") ?? null`);
+await shot("2-oggi-con-biga");
 
-await go("#/tempi");
-await shot("3-tempi");
+report.bigaPercentuale = await valueOf("Farina in biga");
+await clickText("24 h in frigo a 4 °C");
+await sleep(200);
+report.bigaOre = await valueOf("Ore");
+// pronto domani alle 19:30
+await typeInto("Pronto da cuocere alle", await evaluate(`(() => { const d = new Date(Date.now() + 864e5); const p = (n) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T19:30"; })()`));
+await sleep(300);
+report.quandoBiga = await evaluate(`[...document.querySelectorAll("p")].find((p) => /^Preparala/.test(p.textContent.trim()))?.textContent.trim() ?? null`);
 
-await go("#/risultati");
+await go("#/programma");
+report.timeline = await evaluate(`[...document.querySelectorAll("ol li")].map((li) => li.querySelector("p")?.textContent + " " + li.querySelectorAll("p")[1]?.textContent).join(" | ")`);
+await clickText("Salva nel diario");
+await sleep(600);
+report.schedaDiarioAperta = await evaluate(`!!document.querySelector('[role="dialog"]')`);
+await shot("3b-salva-nel-diario");
+await evaluate(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); true`);
+await sleep(400);
 await clickText("Usa questa dose nell’impasto");
 await sleep(500);
 report.toast = await evaluate(`document.querySelector("[data-sonner-toast]")?.textContent ?? null`);
-await shot("4-risultati");
+await shot("3-programma");
 
-await go("#/impasto");
-report.lievitoDopoUsaDose = await valueOf("Quantità");
+await go("#/oggi");
+report.lievitoDopoUsaDose = await valueOf("Fresco");
 
 await send("Page.reload");
 await waitFor("main h2");
 await sleep(500);
 report.dopoRicarica = await summary();
 
+// bozza salvata da una versione precedente (ricetta a grammi, biga solo in grammi): si apre senza cambiare l'impasto
+await evaluate(`(() => {
+  const k = "lievora-impasto-bozza";
+  const saved = JSON.parse(localStorage.getItem(k));
+  const d = saved.state.dough;
+  d.recipe = { mode: "grams", pieces: null, hydration: null, salt: null, fat: null };
+  d.flour = 1200; d.water = 800; d.salt = 33; d.yeast = 1.5;
+  d.preferments = [{ id: "old", type: "biga", weight: 450, hydration: 45, yeast: 3, flourBlend: [] }];
+  localStorage.setItem(k, JSON.stringify(saved));
+  return true;
+})()`);
+await send("Page.reload");
+await waitFor("main h2");
+await sleep(800);
+report.bozzaVecchia = await summary();
+report.bozzaVecchiaBiga = await valueOf("Farina in biga");
+
+// i vecchi indirizzi portano alle schede nuove
+await go("#/impasto");
+report.vecchioImpasto = await evaluate(`location.hash`);
+await go("#/tempi");
+report.vecchioTempi = await evaluate(`location.hash`);
+
 await go("#/diario");
-await shot("5-diario");
+await shot("4-diario");
 
 report.overflowX = await evaluate(`document.documentElement.scrollWidth > innerWidth`);
 console.log(JSON.stringify(report, null, 2));

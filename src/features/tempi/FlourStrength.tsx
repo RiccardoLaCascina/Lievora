@@ -18,7 +18,7 @@ export function FlourStrength({ w, manualW, onManualChange }: Props) {
       <div className="col-span-2 rounded-xl bg-muted/50 p-3">
         <p className="text-xs text-muted-foreground">Forza (W) della miscela</p>
         <p className="font-heading text-2xl font-extrabold tabular-nums">W {fmt(w.value, 0)}</p>
-        <p className="text-xs text-muted-foreground">Calcolata dalle farine scelte nella scheda Impasto.</p>
+        <p className="text-xs text-muted-foreground">Calcolata dalle farine scelte nella scheda Oggi.</p>
       </div>
     );
 

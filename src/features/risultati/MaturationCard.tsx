@@ -1,4 +1,4 @@
-import { Clock, Droplet, Flame, Scissors, Wheat } from "lucide-react";
+import { Droplet, Wheat } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -6,18 +6,17 @@ import { Flags } from "@/components/Flags";
 import { BAND_BG, BAND_LABEL } from "@/components/tempBand";
 import { fmt, fmtGrams } from "@/domain/format";
 import { tempBand, type TempBand } from "@/domain/lievito";
-import { yeastToApply } from "@/domain/analisi";
-import { formatScheduleTime } from "@/domain/programma";
+import { yeastPercentFor } from "@/domain/ricetta";
 import { useDoughAnalysis, useDoughStore } from "@/state/doughStore";
 import { cn } from "@/lib/utils";
-import { ResultHero, SectionTitle } from "./ResultHero";
+import { ResultHero } from "./ResultHero";
 
 const BANDS: TempBand[] = ["cold", "mild", "warm"];
 
 export function MaturationCard() {
   const a = useDoughAnalysis();
   const yeastType = useDoughStore((s) => s.dough.yeastType);
-  const setField = useDoughStore((s) => s.setField);
+  const setRecipe = useDoughStore((s) => s.setRecipe);
   const m = a.maturation;
   const activePhases = m.phases.filter((p) => p.hours > 0);
 
@@ -29,9 +28,9 @@ export function MaturationCard() {
 
   const applyYeast = () => {
     if (!a.yeast) return;
-    const value = yeastToApply(a.yeast.freshGrams, yeastType);
-    setField("yeast", value);
-    toast.success(`Lievito impostato a ${fmt(value, 1)} g ${yeastType === "dry" ? "di secco" : "di fresco"}.`);
+    const value = yeastPercentFor(a.yeast.percent, yeastType);
+    setRecipe({ yeast: value });
+    toast.success(`Lievito impostato: ${fmt(value, value < 0.1 ? 3 : 2)} % ${yeastType === "dry" ? "di secco" : "di fresco"}.`);
   };
 
   return (
@@ -106,44 +105,6 @@ export function MaturationCard() {
         </div>
 
         <Flags flags={a.maturationFlags} className="mt-4" />
-
-        <SectionTitle>Programma</SectionTitle>
-        {a.schedule ? (
-          <ol className="relative ml-2 border-l border-border pl-5">
-            {a.schedule.steps.map((s, i) => {
-              const strong = s.kind === "ready" || s.kind === "balling" || s.kind === "start";
-              return (
-                <li key={i} className="relative pb-4 last:pb-0">
-                  <span
-                    className={cn(
-                      "absolute top-1 -left-[1.6rem] grid size-3 place-items-center rounded-full ring-4 ring-card",
-                      s.kind === "phase" ? BAND_BG[tempBand(s.temp)] : s.kind === "start" ? "bg-foreground" : "bg-primary",
-                    )}
-                  />
-                  <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className={cn(strong && "font-bold")}>
-                      {s.kind === "ready" && <Flame className="mr-1 inline size-4 text-primary" />}
-                      {s.kind === "balling" && <Scissors className="mr-1 inline size-4 text-primary" />}
-                      {s.label}
-                      {s.kind === "phase" && (
-                        <span className="text-muted-foreground">
-                          {" "}
-                          · {fmt(s.hours, 1)} h a {fmt(s.temp, 0)} °C{s.balled ? " · in panetti" : ""}
-                          {s.adapted ? " · adattata a oggi" : ""}
-                        </span>
-                      )}
-                    </span>
-                    <span className={cn("shrink-0 tabular-nums", strong ? "font-bold" : "text-muted-foreground")}>{formatScheduleTime(s.at)}</span>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        ) : (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Clock className="size-4" /> Imposta il programma nella scheda Tempi.
-          </p>
-        )}
 
         <p className="mt-5 text-xs text-muted-foreground">
           Le dosi sono stime da un modello di attività del lievito in funzione di tempo e temperatura: usale come punto di partenza e correggi con le tue prove.

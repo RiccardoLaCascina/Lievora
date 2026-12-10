@@ -42,7 +42,9 @@ function doughSections(d: Dough, a: DoughAnalysis, today: boolean): string[] {
   for (const p of c.preferments) {
     const pf = d.preferments.find((x) => x.id === p.id);
     const name = pf ? PREFERMENT_PRESETS[pf.type].label : "Prefermento";
-    add(`- ${name}: ${fmt(p.flour)} g farina + ${fmt(p.water)} g acqua${p.yeast ? `, lievito ${fmtGrams(p.yeast)} g` : ""}`);
+    const pct = pf?.flourPercent != null ? ` (${fmt(pf.flourPercent, 1)} % ${pf && PREFERMENT_PRESETS[pf.type].sourdough ? "in peso" : "della farina"})` : "";
+    const time = pf?.hours ? `, matura ${fmt(pf.hours, 1)} h a ${fmt(pf.temp ?? 20, 0)} °C` : "";
+    add(`- ${name}${pct}: ${fmt(p.flour)} g farina + ${fmt(p.water)} g acqua${p.yeast ? `, lievito ${fmtGrams(p.yeast)} g (${fmt(p.yeastPercent, 2)} %)` : ""}${time}`);
   }
   add(`- Impastatrice: ${MIXERS[d.mixer].label}`);
 

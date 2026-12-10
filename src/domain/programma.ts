@@ -3,6 +3,7 @@ import type { NormalizedPhase } from "./lievito";
 import { fmt } from "./format";
 
 export type ScheduleStep =
+  | { kind: "preferment"; id: string; label: string; at: Date; hours: number; temp: number }
   | { kind: "start"; label: string; at: Date }
   | { kind: "phase"; label: string; at: Date; hours: number; temp: number; balled: boolean; adapted: boolean }
   | { kind: "balling"; label: string; at: Date }
@@ -16,8 +17,13 @@ export type DoughPlan = {
   balling: Date | null;
   /** quando l'impasto è pronto da cuocere */
   ready: Date;
+  /** quando preparare ogni prefermento (ore di maturazione prima dell'impasto) */
+  preferments: Extract<ScheduleStep, { kind: "preferment" }>[];
   steps: ScheduleStep[];
 };
+
+/** Prefermento da preparare prima dell'impasto; label = cosa fare ("Prepara la biga"). */
+export type PrefermentTiming = { id: string; label: string; hours: number; temp: number };
 
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
@@ -37,13 +43,18 @@ export function toLocalDateTimeValue(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-/** Programma a partire dall'ora di inizio: impasto, fasi, staglio prima della prima fase in panetti, pronto. */
-function scheduleFrom(start: Date, phases: NormalizedPhase[]): Omit<DoughPlan, "mode"> | null {
+/** Programma a partire dall'ora di inizio: prefermenti, impasto, fasi, staglio prima della prima fase in panetti, pronto. */
+function scheduleFrom(start: Date, phases: NormalizedPhase[], pfs: PrefermentTiming[]): Omit<DoughPlan, "mode"> | null {
   const active = phases.filter((p) => p.hours > 0);
   if (active.length === 0) return null;
 
   const startAt = toMinute(start.getTime());
-  const steps: ScheduleStep[] = [{ kind: "start", label: "Impasto", at: startAt }];
+  // i prefermenti si preparano prima: chi matura di più si prepara per primo
+  const preferments = pfs
+    .filter((p) => p.hours > 0)
+    .map((p) => ({ kind: "preferment" as const, id: p.id, label: p.label, at: toMinute(startAt.getTime() - p.hours * HOUR), hours: p.hours, temp: p.temp }))
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
+  const steps: ScheduleStep[] = [...preferments, { kind: "start", label: "Impasto", at: startAt }];
   let t = startAt.getTime();
   let balling: Date | null = null;
   for (const p of active) {
@@ -56,27 +67,28 @@ function scheduleFrom(start: Date, phases: NormalizedPhase[]): Omit<DoughPlan, "
   }
   const ready = toMinute(t);
   steps.push({ kind: "ready", label: "Pronto da cuocere", at: ready });
-  return { start: startAt, balling, ready, steps };
+  return { start: startAt, balling, ready, preferments, steps };
 }
 
 /**
  * Programma della giornata.
  * - forward: dall'ora di inizio impasto in avanti;
  * - backward: dall'ora in cui si vuole l'impasto pronto, all'indietro → a che ora impastare e fare lo staglio.
+ * I prefermenti si mettono prima dell'impasto, ognuno con le sue ore di maturazione.
  * null se manca l'ora di riferimento o non ci sono fasi con durata.
  */
-export function buildPlan(plan: Plan, start: string, phases: NormalizedPhase[]): DoughPlan | null {
+export function buildPlan(plan: Plan, start: string, phases: NormalizedPhase[], preferments: PrefermentTiming[] = []): DoughPlan | null {
   const total = phases.reduce((s, p) => s + p.hours, 0);
   if (total <= 0) return null;
   if (plan.mode === "backward") {
     const target = parseLocalDateTime(plan.targetReady);
     if (!target) return null;
-    const s = scheduleFrom(new Date(target.getTime() - total * HOUR), phases);
+    const s = scheduleFrom(new Date(target.getTime() - total * HOUR), phases, preferments);
     return s && { mode: "backward", ...s };
   }
   const startDate = parseLocalDateTime(start);
   if (!startDate) return null;
-  const s = scheduleFrom(startDate, phases);
+  const s = scheduleFrom(startDate, phases, preferments);
   return s && { mode: "forward", ...s };
 }
 

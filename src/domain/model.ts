@@ -47,15 +47,29 @@ export const BlendPartSchema = z.object({
   percent: value,
 });
 
+/*
+  Prefermento (biga, poolish, lievito madre).
+  Il pizzaiolo lo scrive in percentuale; i grammi (weight, yeast) li calcola l'app dalla ricetta.
+  - flourPercent: biga/poolish → farina del prefermento in % della farina totale (biga al 30 %);
+                  lievito madre → peso del lievito madre in % della farina totale (madre al 20 %).
+  - yeastPercent: lievito fresco in % sulla farina del prefermento (biga all'1 %).
+  - hours / temp: quanto matura e a che temperatura, prima di entrare nell'impasto.
+  Le bozze salvate prima avevano solo i grammi: all'apertura si ricavano le percentuali (domain/ricetta.ts).
+*/
 export const PrefermentSchema = z.object({
   id: z.string(),
   type: z.enum(PREFERMENT_TYPES),
-  /** peso totale del prefermento, g */
+  /** peso totale del prefermento, g (calcolato dalla ricetta) */
   weight: value,
   /** idratazione del prefermento, % sulla sua farina */
   hydration: value,
-  /** lievito fresco usato nel prefermento, g (ignorato per il lievito madre) */
+  /** lievito fresco usato nel prefermento, g (calcolato; ignorato per il lievito madre) */
   yeast: value,
+  flourPercent: value.default(null),
+  yeastPercent: value.default(null),
+  /** maturazione del prefermento, ore e °C */
+  hours: value.default(null),
+  temp: value.default(null),
   /** miscela di farine del prefermento; vuota = stessa miscela dell'impasto */
   flourBlend: z.array(BlendPartSchema).default([]),
 });
@@ -90,27 +104,43 @@ export const PlanSchema = z.object({
 });
 
 export const RECIPE_MODES = ["percent", "grams"] as const;
+export const RECIPE_SIZINGS = ["pieces", "total"] as const;
 
 /**
- * Come il pizzaiolo scrive la ricetta.
- * - percent: dice quanti panetti vuole e le percentuali (idratazione, sale, olio sulla farina totale);
- *   i grammi in vasca li calcola l'app (vedi domain/ricetta.ts), togliendo farina e acqua dei prefermenti.
- * - grams: scrive a mano i grammi da mettere in vasca.
+ * La ricetta del pizzaiolo, sempre in percentuale sulla FARINA TOTALE (prefermenti compresi).
+ * I grammi da pesare li calcola l'app (vedi domain/ricetta.ts).
+ * - sizing "pieces": quanti panetti × peso del panetto; "total": peso dell'impasto intero.
+ * - mode "grams" esiste solo nelle bozze e nelle prove salvate prima: all'apertura
+ *   vengono convertite in percentuale (toPercentRecipe), senza cambiare l'impasto.
  */
 export const RecipeSchema = z.object({
   mode: z.enum(RECIPE_MODES).default("grams"),
+  sizing: z.enum(RECIPE_SIZINGS).default("pieces"),
   /** numero di panetti (il peso del panetto è `pieceWeight` dell'impasto) */
   pieces: value.default(null),
+  /** peso dell'impasto intero, g (usato con sizing "total") */
+  totalWeight: value.default(null),
   /** idratazione totale voluta, % sulla farina totale */
   hydration: value.default(null),
   /** sale, % sulla farina totale */
   salt: value.default(null),
   /** olio / grassi, % sulla farina totale */
   fat: value.default(null),
+  /** lievito in vasca, % sulla farina totale (del tipo scelto: fresco o secco) */
+  yeast: value.default(null),
 });
 
 /** Ricetta "a grammi": usata per le bozze e le prove salvate prima che esistesse la ricetta in percentuale. */
-export const GRAMS_RECIPE: z.infer<typeof RecipeSchema> = { mode: "grams", pieces: null, hydration: null, salt: null, fat: null };
+export const GRAMS_RECIPE: z.infer<typeof RecipeSchema> = {
+  mode: "grams",
+  sizing: "pieces",
+  pieces: null,
+  totalWeight: null,
+  hydration: null,
+  salt: null,
+  fat: null,
+  yeast: null,
+};
 
 export const DoughSchema = z.object({
   /** ingredienti aggiunti in vasca, esclusi i prefermenti, g */
@@ -156,6 +186,7 @@ export type Dough = z.infer<typeof DoughSchema>;
 export type Plan = z.infer<typeof PlanSchema>;
 export type Recipe = z.infer<typeof RecipeSchema>;
 export type RecipeMode = (typeof RECIPE_MODES)[number];
+export type RecipeSizing = (typeof RECIPE_SIZINGS)[number];
 export type AdaptMode = (typeof ADAPT_MODES)[number];
 export type PlanMode = (typeof PLAN_MODES)[number];
 

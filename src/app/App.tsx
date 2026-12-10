@@ -8,9 +8,8 @@ import { Layout } from "./Layout";
 // l'avvio dell'app sul telefono resta leggero anche quando le schede crescono.
 const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
-const ImpastoPage = named(() => import("@/features/impasto/ImpastoPage"), "ImpastoPage");
-const TempiPage = named(() => import("@/features/tempi/TempiPage"), "TempiPage");
-const RisultatiPage = named(() => import("@/features/risultati/RisultatiPage"), "RisultatiPage");
+const OggiPage = named(() => import("@/features/oggi/OggiPage"), "OggiPage");
+const ProgrammaPage = named(() => import("@/features/programma/ProgrammaPage"), "ProgrammaPage");
 const FarinePage = named(() => import("@/features/farine/FarinePage"), "FarinePage");
 const DiarioPage = named(() => import("@/features/diario/DiarioPage"), "DiarioPage");
 const TrialDetailPage = named(() => import("@/features/diario/TrialDetailPage"), "TrialDetailPage");
@@ -19,7 +18,7 @@ const page = (el: React.ReactNode) => (
   <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">Caricamento…</p>}>{el}</Suspense>
 );
 
-// HashRouter (indirizzi tipo .../#/tempi): funziona su GitHub Pages e in Capacitor
+// HashRouter (indirizzi tipo .../#/programma): funziona su GitHub Pages e in Capacitor
 // senza configurare il server, perché il percorso dopo # non arriva mai al server.
 // ThemeProvider gestisce chiaro/scuro/sistema mettendo la classe "dark" su <html>.
 export function App() {
@@ -28,17 +27,20 @@ export function App() {
       <HashRouter>
         <Routes>
           {/* Il reindirizzamento sta FUORI dal Layout: così all'avvio il Layout nasce già
-              su /impasto e non parte una transizione da una pagina vuota. */}
-          <Route index element={<Navigate to="/impasto" replace />} />
+              su /oggi e non parte una transizione da una pagina vuota. */}
+          <Route index element={<Navigate to="/oggi" replace />} />
+          {/* indirizzi delle versioni precedenti (segnalibri, icona sul telefono) */}
+          <Route path="impasto" element={<Navigate to="/oggi" replace />} />
+          <Route path="tempi" element={<Navigate to="/programma" replace />} />
+          <Route path="risultati" element={<Navigate to="/programma" replace />} />
           <Route element={<Layout />}>
-            <Route path="impasto" element={page(<ImpastoPage />)} />
-            <Route path="tempi" element={page(<TempiPage />)} />
-            <Route path="risultati" element={page(<RisultatiPage />)} />
+            <Route path="oggi" element={page(<OggiPage />)} />
+            <Route path="programma" element={page(<ProgrammaPage />)} />
             <Route path="farine" element={page(<FarinePage />)} />
             <Route path="diario" element={page(<DiarioPage />)} />
             <Route path="diario/:id" element={page(<TrialDetailPage />)} />
           </Route>
-          <Route path="*" element={<Navigate to="/impasto" replace />} />
+          <Route path="*" element={<Navigate to="/oggi" replace />} />
         </Routes>
       </HashRouter>
       <Toaster position="top-center" />

@@ -39,6 +39,11 @@ export function convertLegacyDraft(raw: unknown): Dough | null {
       weight: toNum(p.weight),
       hydration: toNum(p.hyd),
       yeast: toNum(p.yeast),
+      // percentuali e tempi si ricavano all'apertura (withPrefermentPercents)
+      flourPercent: null,
+      yeastPercent: null,
+      hours: null,
+      temp: null,
       flourBlend: [],
     })),
     phases: (Array.isArray(s.phases) ? (s.phases as LegacyPhase[]) : []).map((p) => {

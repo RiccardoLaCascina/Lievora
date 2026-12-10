@@ -1,16 +1,15 @@
 import { NavLink } from "react-router";
 import { motion } from "motion/react";
-import { Archive, ChartColumn, NotebookPen, Timer, Wheat, type LucideIcon } from "lucide-react";
+import { Archive, CalendarClock, NotebookPen, Sun, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type Tab = { to: string; label: string; icon: LucideIcon };
 
 const TABS: Tab[] = [
-  { to: "/impasto", label: "Impasto", icon: Wheat },
-  { to: "/tempi", label: "Tempi", icon: Timer },
-  { to: "/risultati", label: "Risultati", icon: ChartColumn },
-  { to: "/farine", label: "Farine", icon: Archive },
+  { to: "/oggi", label: "Oggi", icon: Sun },
+  { to: "/programma", label: "Programma", icon: CalendarClock },
   { to: "/diario", label: "Diario", icon: NotebookPen },
+  { to: "/farine", label: "Farine", icon: Archive },
 ];
 
 // Barra a "pillola" sospesa in basso. NavLink sa se la sua rotta è attiva:

@@ -97,7 +97,7 @@ function TrialEditor({ trial }: { trial: Trial }) {
   const reuse = () => {
     loadDough(trial.dough);
     toast.success("Ricetta della prova caricata come impasto di oggi.");
-    navigate("/impasto");
+    navigate("/oggi");
   };
 
   const s = trial.summary;
@@ -145,6 +145,7 @@ function TrialEditor({ trial }: { trial: Trial }) {
           {d.preferments.map((p) => (
             <li key={p.id}>
               {PREFERMENT_PRESETS[p.type].label} {fmt(p.weight ?? 0)} g al {fmt(p.hydration ?? 0)} %
+              {p.hours ? ` · ${fmt(p.hours, 1)} h a ${fmt(p.temp ?? 20, 0)} °C` : ""}
             </li>
           ))}
           {d.phases.map((p) => (
