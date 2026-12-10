@@ -52,6 +52,8 @@ const typeInto = (labelText, value) => evaluate(`(() => {
 })()`);
 const valueOf = (labelText) => evaluate(`${inputFor(labelText)}.value`);
 const clickText = (text) => evaluate(`(() => { const b = [...document.querySelectorAll("button, a")].find((e) => e.textContent.trim() === ${JSON.stringify(text)}); if (!b) throw new Error("pulsante non trovato: " + ${JSON.stringify(text)}); b.click(); return true; })()`);
+// Apre un riquadro facoltativo chiuso (titolo del riquadro).
+const expand = (title) => evaluate(`(() => { const b = [...document.querySelectorAll("button[aria-expanded]")].find((e) => e.textContent.includes(${JSON.stringify(title)})); if (!b) throw new Error("riquadro non trovato: " + ${JSON.stringify(title)}); if (b.getAttribute("aria-expanded") === "false") b.click(); return true; })()`);
 const summary = () => evaluate(`[...document.querySelectorAll("header dd")].map((d) => d.textContent).join(" | ")`);
 
 // Aspetta che la pagina sia disegnata (al primo avvio Vite può ricaricarla per ottimizzare le dipendenze).
@@ -101,6 +103,10 @@ await typeInto("Fresco", "10");
 await sleep(300);
 report.lievitoGrammi = await valueOf("Fresco");
 
+report.prefermentiChiuso = await evaluate(`[...document.querySelectorAll("button[aria-expanded]")].map((b) => b.getAttribute("aria-expanded") + " " + b.textContent.trim()).join(" | ")`);
+report.oraPronto = await valueOf("Pronto da cuocere alle");
+await expand("Biga, poolish");
+await sleep(200);
 await clickText("Biga");
 await sleep(300);
 report.prefermentiDopoBiga = await evaluate(`document.querySelectorAll('[aria-label="Rimuovi prefermento"]').length`);
@@ -120,9 +126,22 @@ report.bigaOre = await valueOf("Ore");
 await typeInto("Pronto da cuocere alle", await evaluate(`(() => { const d = new Date(Date.now() + 864e5); const p = (n) => String(n).padStart(2, "0"); return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T19:30"; })()`));
 await sleep(300);
 report.quandoBiga = await evaluate(`[...document.querySelectorAll("p")].find((p) => /^Preparala/.test(p.textContent.trim()))?.textContent.trim() ?? null`);
+// "Condividi la ricetta": il testo che parte (navigator.share finto per leggerlo)
+await evaluate(`navigator.share = async (d) => { window.__shared = d.text; }; true`);
+await clickText("Condividi la ricetta");
+await sleep(300);
+report.condiviso = await evaluate(`window.__shared ?? null`);
 
 await go("#/programma");
 report.timeline = await evaluate(`[...document.querySelectorAll("ol li")].map((li) => li.querySelector("p")?.textContent + " " + li.querySelectorAll("p")[1]?.textContent).join(" | ")`);
+// promemoria: il file .ics (letto intercettando il download) e gli avvisi in app
+await evaluate(`(() => { const orig = URL.createObjectURL; URL.createObjectURL = (b) => { b.text().then((t) => (window.__ics = t)); return orig(b); }; HTMLAnchorElement.prototype.click = function () {}; return true; })()`);
+await clickText("Calendario");
+await sleep(300);
+report.calendario = await evaluate(`window.__ics ? (window.__ics.match(/SUMMARY:[^\\r]*/g) ?? []).join(" | ") : null`);
+await clickText("Avvisi");
+await sleep(800);
+report.avvisi = await evaluate(`[...document.querySelectorAll("button[aria-pressed]")].find((b) => b.textContent.includes("Avvisi"))?.textContent ?? null`);
 await clickText("Salva nel diario");
 await sleep(600);
 report.schedaDiarioAperta = await evaluate(`!!document.querySelector('[role="dialog"]')`);

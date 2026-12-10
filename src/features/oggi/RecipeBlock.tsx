@@ -52,7 +52,6 @@ export function RecipeBlock() {
           hint={r.hydration ? `${fmt(r.hydration)} g d’acqua ogni 100 g di farina` : "acqua ogni 100 g di farina"}
         />
         <NumberField label="Sale" unit="%" value={r.salt} onChange={(v) => setRecipe({ salt: v })} hint={on(r.salt) ?? "di solito 2,5–3 %"} />
-        <NumberField label="Olio / grassi" unit="%" value={r.fat} onChange={(v) => setRecipe({ fat: v })} hint={on(r.fat) ?? "0 se non lo usi"} />
         <SelectField label="Lievito" value={dough.yeastType} options={YEAST_OPTIONS} onChange={setYeastType} />
         <NumberField
           label={noYeast ? "Lievito" : dough.yeastType === "dry" ? "Secco" : "Fresco"}
@@ -62,6 +61,7 @@ export function RecipeBlock() {
           onChange={(v) => setRecipe({ yeast: yeastPercentFromGrams(dough, v) })}
           hint={noYeast ? "solo lievito madre" : !g ? "scrivi prima quanto impasto" : r.yeast ? `= ${pctYeast(r.yeast)} sulla farina` : "in vasca, per tutto l’impasto"}
         />
+        <NumberField label="Olio / grassi" unit="%" value={r.fat} onChange={(v) => setRecipe({ fat: v })} hint={on(r.fat) ?? "0 se non lo usi"} />
       </div>
 
       {yeastSugg !== null && (

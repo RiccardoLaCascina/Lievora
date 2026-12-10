@@ -4,7 +4,7 @@ import { Block } from "@/components/Block";
 import { NumberField } from "@/components/form/NumberField";
 import { TextField } from "@/components/form/TextField";
 import { fmt } from "@/domain/format";
-import { formatScheduleTime } from "@/domain/programma";
+import { formatScheduleTime, toLocalDateTimeValue } from "@/domain/programma";
 import { useDoughAnalysis, useDoughStore } from "@/state/doughStore";
 
 /** Com'è la giornata: quando serve l'impasto e com'è il laboratorio oggi. */
@@ -21,9 +21,11 @@ export function DayBlock() {
       <TextField
         label="Pronto da cuocere alle"
         type="datetime-local"
-        value={dough.plan.mode === "backward" ? dough.plan.targetReady : ""}
+        // finché non la scrivi, mostra l'ora calcolata partendo da adesso (mai un campo vuoto)
+        value={dough.plan.mode === "backward" && dough.plan.targetReady ? dough.plan.targetReady : plan ? toLocalDateTimeValue(plan.ready) : ""}
         // scrivendo l'ora in cui serve l'impasto, il programma si calcola all'indietro
-        onChange={(v) => setPlan({ mode: "backward", targetReady: v })}
+        onChange={(v) => setPlan(v ? { mode: "backward", targetReady: v } : { mode: "forward", targetReady: "" })}
+        hint={dough.plan.mode === "forward" ? "Calcolata dall’ora di inizio impasto: scrivi quando ti serve e ti dico quando iniziare." : undefined}
       />
       <div className="mt-3 grid grid-cols-2 gap-3">
         <NumberField label="Laboratorio" unit="°C" allowNegative placeholder="es. 24" value={dough.ambientTemp} onChange={(v) => setField("ambientTemp", v)} />

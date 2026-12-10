@@ -1,9 +1,8 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Flags } from "@/components/Flags";
-import { NumberField } from "@/components/form/NumberField";
 import { fmt, fmtGrams } from "@/domain/format";
-import { useDoughAnalysis, useDoughStore } from "@/state/doughStore";
-import { ResultHero, SectionTitle } from "./ResultHero";
+import { useDoughAnalysis } from "@/state/doughStore";
+import { ResultHero } from "./ResultHero";
 
 const SEGMENTS = [
   { key: "flour", label: "Farina", className: "bg-flour" },
@@ -14,8 +13,6 @@ const SEGMENTS = [
 
 export function CompositionCard() {
   const a = useDoughAnalysis();
-  const pieceWeight = useDoughStore((s) => s.dough.pieceWeight);
-  const setField = useDoughStore((s) => s.setField);
   const c = a.composition;
 
   const parts = {
@@ -64,23 +61,6 @@ export function CompositionCard() {
         </table>
 
         <Flags flags={a.compositionFlags} className="mt-4" />
-
-        <SectionTitle>Porzionatura</SectionTitle>
-        <div className="grid grid-cols-2 items-end gap-3">
-          <NumberField label="Peso panetto" unit="g" value={pieceWeight} onChange={(v) => setField("pieceWeight", v)} />
-          <div className="pb-1 tabular-nums">
-            {a.portion ? (
-              <>
-                <p className="font-heading text-3xl leading-tight font-extrabold">
-                  {a.portion.pieces} <span className="text-lg font-bold">{a.portion.pieces === 1 ? "panetto" : "panetti"}</span>
-                </p>
-                <p className="text-sm text-muted-foreground">avanzano {fmt(a.portion.remainder)} g</p>
-              </>
-            ) : (
-              <p className="font-heading text-3xl font-extrabold text-muted-foreground">—</p>
-            )}
-          </div>
-        </div>
       </CardContent>
     </Card>
   );

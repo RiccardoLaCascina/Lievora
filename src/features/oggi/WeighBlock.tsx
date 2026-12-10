@@ -1,11 +1,14 @@
-import { ClipboardList, Droplet, TriangleAlert } from "lucide-react";
+import { ClipboardList, Droplet, Share2, TriangleAlert } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { buildShareText } from "./shareText";
 import { Block } from "@/components/Block";
 import { EmptyHint } from "@/components/EmptyHint";
 import { Flags } from "@/components/Flags";
 import { fmt, fmtGrams } from "@/domain/format";
 import { gramsFromRecipe } from "@/domain/ricetta";
 import { normalizeBlend } from "@/domain/miscela";
-import { PREFERMENT_SHORT_LABEL, flourDisplayName } from "@/domain/presets";
+import { PREFERMENT_ACTION, PREFERMENT_SHORT_LABEL, flourDisplayName, isSourdough } from "@/domain/presets";
 import { grams } from "@/domain/impasto";
 import { useDoughAnalysis, useDoughStore } from "@/state/doughStore";
 import { useFlourArchive } from "@/state/flours";
@@ -52,6 +55,43 @@ export function WeighBlock() {
   ];
   const singleFlour = blend.length === 1 ? flours.find((x) => x.id === blend[0]?.flourId) : undefined;
   const show = (v: number, small?: boolean) => (small ? fmtGrams(v) : fmt(v));
+
+  const share = async () => {
+    const pieces = g.pieces;
+    const title =
+      dough.recipe.sizing === "pieces" && pieces
+        ? `${fmt(pieces)} panetti da ${fmt(piece)} g · ${fmt(dough.recipe.hydration ?? 0)} % d’acqua`
+        : `Impasto ${fmt(g.targetWeight)} g · ${fmt(dough.recipe.hydration ?? 0)} % d’acqua`;
+    const text = buildShareText({
+      title,
+      schedule: a.schedule,
+      preferments: dough.preferments.map((p, i) => ({
+        action: PREFERMENT_ACTION[p.type],
+        flour: g.preferments[i]?.flour ?? 0,
+        water: g.preferments[i]?.water ?? 0,
+        yeast: g.preferments[i]?.yeast ?? 0,
+        sourdough: isSourdough(p.type),
+      })),
+      lines,
+      total: c.totalWeight,
+      waterTemp: a.waterTemp,
+    });
+    const copy = async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast.success("Ricetta copiata: incollala dove vuoi.");
+      } catch {
+        toast.error("Non riesco a condividere né a copiare da qui.");
+      }
+    };
+    if (!navigator.share) return copy();
+    try {
+      await navigator.share({ title: "Impasto di oggi", text });
+    } catch (e) {
+      // chiudere il foglio di condivisione non è un errore; se la condivisione non va, copio
+      if ((e as Error).name !== "AbortError") await copy();
+    }
+  };
 
   return (
     <Block icon={ClipboardList} title="Da pesare" hint={c.preferments.length ? "In vasca, insieme alla biga o al poolish già maturi." : "In vasca, nell’ordine che preferisci."}>
@@ -103,6 +143,10 @@ export function WeighBlock() {
         </p>
       )}
       <Flags flags={a.compositionFlags.filter((f) => f.tone === "warning")} className="mt-3" />
+
+      <Button type="button" variant="outline" className="mt-4 h-11 w-full rounded-xl" onClick={share}>
+        <Share2 className="size-4" /> Condividi la ricetta
+      </Button>
     </Block>
   );
 }

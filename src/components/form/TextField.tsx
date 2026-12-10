@@ -9,10 +9,12 @@ type TextFieldProps = {
   onChange: (value: string) => void;
   type?: "text" | "datetime-local";
   placeholder?: string;
+  /** riga di aiuto sotto il campo */
+  hint?: ReactNode;
   className?: string;
 };
 
-export function TextField({ label, value, onChange, type = "text", placeholder, className }: TextFieldProps) {
+export function TextField({ label, value, onChange, type = "text", placeholder, hint, className }: TextFieldProps) {
   const id = useId();
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
@@ -27,6 +29,7 @@ export function TextField({ label, value, onChange, type = "text", placeholder, 
         onChange={(e) => onChange(e.target.value)}
         className="h-12 text-base"
       />
+      {hint && <p className="text-xs leading-snug text-muted-foreground">{hint}</p>}
     </div>
   );
 }

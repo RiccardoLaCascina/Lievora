@@ -5,6 +5,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { BrandMark } from "@/components/BrandMark";
 import { DoughSummary } from "./DoughSummary";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { useStepReminders } from "@/lib/useStepReminders";
 
 const dateFormat = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long" });
 
@@ -17,6 +18,8 @@ export function Layout() {
   const outlet = useOutlet();
   // Calcolata a ogni disegno: se l'app resta aperta oltre mezzanotte, la data si aggiorna.
   const today = dateFormat.format(new Date());
+  // avvisi dei passi del programma, su qualunque scheda tu sia
+  useStepReminders();
 
   return (
     <div className="min-h-dvh">

@@ -1,14 +1,19 @@
 import { fmt, fmtGrams } from "@/domain/format";
-import { useDoughAnalysis } from "@/state/doughStore";
+import { useDoughAnalysis, useDoughStore } from "@/state/doughStore";
 
 /** Tre numeri chiave sempre visibili sotto l'intestazione, in ogni scheda. */
 export function DoughSummary() {
   const a = useDoughAnalysis();
+  const dough = useDoughStore((s) => s.dough);
   const c = a.composition;
   const items = [
     { label: "idratazione totale", value: c.totalFlour > 0 ? `${fmt(c.hydration, 1)} %` : "—" },
     { label: "peso impasto", value: c.totalWeight > 0 ? `${fmt(c.totalWeight)} g` : "—" },
-    { label: "lievito consigliato", value: a.yeast ? `${fmtGrams(a.yeast.freshGrams)} g` : "—" },
+    // il lievito che metti davvero in vasca (il consiglio è nella ricetta, sotto il campo)
+    {
+      label: dough.yeastType === "none" ? "lievito" : dough.yeastType === "dry" ? "lievito secco" : "lievito fresco",
+      value: dough.yeastType === "none" ? "madre" : c.yeastRaw > 0 ? `${fmtGrams(c.yeastRaw)} g` : "—",
+    },
   ];
   return (
     <dl className="mx-auto grid max-w-xl grid-cols-3 gap-2 px-4 pb-3" aria-live="polite">

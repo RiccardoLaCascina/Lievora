@@ -18,7 +18,14 @@ export function AdviceCard() {
   const { apiKey, setApiKey, forget } = useClaudeKey();
 
   return (
-    <Block icon={Sparkles} title="Chiedi a Claude" hint="Un consiglio sull’impasto di oggi, dalle farine alle tue ultime prove.">
+    <Block
+      icon={Sparkles}
+      title="Chiedi a Claude"
+      hint="Un consiglio sull’impasto di oggi, dalle farine alle tue ultime prove."
+      collapsible
+      defaultOpen={false}
+      summary={apiKey ? "Un consiglio sull’impasto di oggi" : "Facoltativo · serve una chiave API"}
+    >
       {apiKey ? <AskClaude apiKey={apiKey} onForgetKey={forget} /> : <ClaudeKeySetup onSaved={setApiKey} />}
     </Block>
   );

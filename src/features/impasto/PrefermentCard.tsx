@@ -105,7 +105,7 @@ export function PrefermentCard({ preferment: p }: { preferment: Preferment }) {
               variant="outline"
               size="sm"
               aria-pressed={on}
-              className={cn("rounded-full", on && "border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground")}
+              className={cn("rounded-full", on && "border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground dark:bg-primary dark:hover:bg-primary/90")}
               onClick={() => update(p.id, { hours: t.hours, temp: t.temp })}
             >
               {t.label}

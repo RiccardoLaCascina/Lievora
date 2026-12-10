@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { BookmarkPlus, Flame, FlaskConical, Scissors, Wheat } from "lucide-react";
+import { Bell, BellOff, BookmarkPlus, CalendarPlus, Flame, FlaskConical, Scissors, Wheat } from "lucide-react";
+import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Flags } from "@/components/Flags";
@@ -9,7 +10,9 @@ import { BAND_BG } from "@/components/tempBand";
 import type { PlanMode } from "@/domain/model";
 import { fmt } from "@/domain/format";
 import { tempBand } from "@/domain/lievito";
-import { formatClock, type ScheduleStep } from "@/domain/programma";
+import { formatClock, type DoughPlan, type ScheduleStep } from "@/domain/programma";
+import { buildIcs } from "@/domain/calendario";
+import { useReminders } from "@/state/reminders";
 import { useDoughAnalysis, useDoughStore } from "@/state/doughStore";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
@@ -91,6 +94,8 @@ export function TimelineCard() {
         )}
         <Flags flags={a.planningFlags} className="mt-3" />
 
+        {plan && <Reminders plan={plan} waterTemp={a.waterTemp} now={now} />}
+
         <Button size="lg" className="mt-5 h-12 w-full rounded-xl text-base" onClick={() => setSaving(true)}>
           <BookmarkPlus /> Salva nel diario
         </Button>
@@ -134,5 +139,62 @@ function Step({ step: s, next, now, waterTemp }: { step: ScheduleStep; next: boo
         </span>
       )}
     </li>
+  );
+}
+
+/** Promemoria: nel calendario del telefono (suona anche ad app chiusa) o avvisi con l'app aperta. */
+function Reminders({ plan, waterTemp, now }: { plan: DoughPlan; waterTemp: number | null; now: number }) {
+  const enabled = useReminders((s) => s.enabled);
+  const setEnabled = useReminders((s) => s.setEnabled);
+  const future = plan.steps.filter((s) => s.at.getTime() > now).length;
+
+  const addToCalendar = () => {
+    const ics = buildIcs(plan.steps, { now: new Date(now), waterTemp });
+    const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "lievora-programma.ics";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    toast.success(`${future} ${future === 1 ? "passo" : "passi"} nel calendario: apri il file scaricato per aggiungerli.`);
+  };
+
+  const toggleAlerts = async () => {
+    if (enabled) {
+      setEnabled(false);
+      return;
+    }
+    if ("Notification" in window && Notification.permission === "default") await Notification.requestPermission();
+    setEnabled(true);
+    toast.success(
+      "Notification" in window && Notification.permission === "granted"
+        ? "Ti avviso all’ora di ogni passo, finché l’app resta aperta."
+        : "Notifiche non permesse: ti avviso solo con un messaggio qui nell’app, se è aperta.",
+    );
+  };
+
+  return (
+    <div className="mt-5 rounded-xl bg-muted/50 p-3">
+      <p className="text-sm font-medium">Promemoria</p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <Button type="button" variant="outline" className="h-11 rounded-xl" disabled={future === 0} onClick={addToCalendar}>
+          <CalendarPlus /> Calendario
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          aria-pressed={enabled}
+          className={cn("h-11 rounded-xl", enabled && "border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground dark:bg-primary dark:hover:bg-primary/90")}
+          onClick={toggleAlerts}
+        >
+          {enabled ? <Bell /> : <BellOff />} {enabled ? "Avvisi accesi" : "Avvisi"}
+        </Button>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Il calendario suona anche con l’app chiusa. Gli avvisi funzionano solo mentre l’app è aperta.
+      </p>
+    </div>
   );
 }
