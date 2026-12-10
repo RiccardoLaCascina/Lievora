@@ -6,7 +6,7 @@ import { Flags } from "@/components/Flags";
 import { BAND_BG, BAND_LABEL } from "@/components/tempBand";
 import { fmt, fmtGrams } from "@/domain/format";
 import { tempBand, type TempBand } from "@/domain/lievito";
-import { yeastPercentFor } from "@/domain/ricetta";
+import { gramsFromRecipe, yeastPercentFor } from "@/domain/ricetta";
 import { useDoughAnalysis, useDoughStore } from "@/state/doughStore";
 import { cn } from "@/lib/utils";
 import { ResultHero } from "./ResultHero";
@@ -30,7 +30,9 @@ export function MaturationCard() {
     if (!a.yeast) return;
     const value = yeastPercentFor(a.yeast.percent, yeastType);
     setRecipe({ yeast: value });
-    toast.success(`Lievito impostato: ${fmt(value, value < 0.1 ? 3 : 2)} % ${yeastType === "dry" ? "di secco" : "di fresco"}.`);
+    const g = gramsFromRecipe(useDoughStore.getState().dough);
+    const yeastG = g ? Math.round(g.totalFlour * value) / 100 : 0;
+    toast.success(`Lievito impostato: ${fmt(yeastG, yeastG < 10 ? 2 : 1)} g ${yeastType === "dry" ? "di secco" : "di fresco"}.`);
   };
 
   return (

@@ -96,6 +96,11 @@ await typeInto("Impasto totale", "5000");
 await sleep(200);
 report.dopo5kg = await summary();
 
+// lievito in grammi: 10 g in vasca restano 10 g (la % la calcola l'app)
+await typeInto("Fresco", "10");
+await sleep(300);
+report.lievitoGrammi = await valueOf("Fresco");
+
 await clickText("Biga");
 await sleep(300);
 report.prefermentiDopoBiga = await evaluate(`document.querySelectorAll('[aria-label="Rimuovi prefermento"]').length`);
@@ -104,6 +109,10 @@ report.daPesare = await evaluate(`[...document.querySelectorAll("table")].at(-1)
 await shot("2-oggi-con-biga");
 
 report.bigaPercentuale = await valueOf("Farina in biga");
+await typeInto("Lievito fresco", "15");
+await sleep(300);
+report.bigaLievitoGrammi = await valueOf("Lievito fresco");
+report.bigaDaPesare = await evaluate(`[...document.querySelectorAll("dl")].map((d) => d.innerText.replace(/\s+/g, " ")).find((t) => t.startsWith("Farina")) ?? null`);
 await clickText("24 h in frigo a 4 °C");
 await sleep(200);
 report.bigaOre = await valueOf("Ore");

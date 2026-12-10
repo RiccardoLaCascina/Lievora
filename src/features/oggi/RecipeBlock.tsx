@@ -8,7 +8,7 @@ import { NumberField } from "@/components/form/NumberField";
 import { SelectField } from "@/components/form/SelectField";
 import type { YeastType } from "@/domain/model";
 import { fmt, fmtGrams } from "@/domain/format";
-import { gramsFromRecipe, suggestedHydration, yeastPercentFor } from "@/domain/ricetta";
+import { gramsFromRecipe, suggestedHydration, yeastPercentFor, yeastPercentFromGrams } from "@/domain/ricetta";
 import { recommendRecipe, type RecommendedRecipe } from "@/domain/consigliata";
 import { useDoughAnalysis, useDoughStore } from "@/state/doughStore";
 import { useTrials } from "@/state/trials";
@@ -21,6 +21,9 @@ const YEAST_OPTIONS: { value: YeastType; label: string }[] = [
 
 const pct = (v: number | null, decimals = 1) => (v == null ? "—" : `${fmt(v, decimals)} %`);
 const pctYeast = (v: number | null) => (v == null ? "—" : `${fmt(v, v < 0.1 ? 3 : 2)} %`);
+/** grammi di lievito con 2 decimali al massimo (es. 3,36 g) */
+const yeastGrams = (totalFlour: number, percent: number | null) => Math.round(totalFlour * (percent ?? 0)) / 100;
+const fmtYeast = (g: number) => `${fmt(g, g < 10 ? 2 : 1)} g`;
 
 /** La ricetta, sempre in percentuale sulla farina totale: in cima quella consigliata dal diario. */
 export function RecipeBlock() {
@@ -53,11 +56,11 @@ export function RecipeBlock() {
         <SelectField label="Lievito" value={dough.yeastType} options={YEAST_OPTIONS} onChange={setYeastType} />
         <NumberField
           label={noYeast ? "Lievito" : dough.yeastType === "dry" ? "Secco" : "Fresco"}
-          unit="%"
-          value={noYeast ? null : r.yeast}
-          disabled={noYeast}
-          onChange={(v) => setRecipe({ yeast: v })}
-          hint={noYeast ? "solo lievito madre" : on(r.yeast)}
+          unit="g"
+          value={noYeast || !g ? null : yeastGrams(g.totalFlour, r.yeast)}
+          disabled={noYeast || !g}
+          onChange={(v) => setRecipe({ yeast: yeastPercentFromGrams(dough, v) })}
+          hint={noYeast ? "solo lievito madre" : !g ? "scrivi prima quanto impasto" : r.yeast ? `= ${pctYeast(r.yeast)} sulla farina` : "in vasca, per tutto l’impasto"}
         />
       </div>
 
@@ -65,11 +68,15 @@ export function RecipeBlock() {
         <Suggestion
           text={
             <>
-              Per i tempi di oggi il lievito giusto è circa <strong className="text-foreground">{pctYeast(yeastSugg)}</strong>
-              {g ? ` (${fmtGrams((g.totalFlour * yeastSugg) / 100)} g)` : ""}.
+              Per i tempi di oggi il lievito giusto è circa{" "}
+              <strong className="text-foreground">{g ? fmtYeast(yeastGrams(g.totalFlour, yeastSugg)) : pctYeast(yeastSugg)}</strong>.
             </>
           }
-          action={r.yeast !== yeastSugg ? { label: `Usa ${pctYeast(yeastSugg)}`, onClick: () => setRecipe({ yeast: yeastSugg }) } : null}
+          action={
+            r.yeast !== yeastSugg
+              ? { label: `Usa ${g ? fmtYeast(yeastGrams(g.totalFlour, yeastSugg)) : pctYeast(yeastSugg)}`, onClick: () => setRecipe({ yeast: yeastSugg }) }
+              : null
+          }
         />
       )}
       {sugg && (
@@ -106,6 +113,7 @@ function Recommended() {
   const setField = useDoughStore((s) => s.setField);
   const totalHours = useDoughAnalysis().maturation.totalHours;
   const { trials, loaded } = useTrials();
+  const g = gramsFromRecipe(dough);
 
   const best = useMemo(() => {
     const flourIds = [...new Set([...dough.flourBlend, ...dough.preferments.flatMap((p) => p.flourBlend)].map((b) => b.flourId))];
@@ -155,7 +163,10 @@ function Recommended() {
         <Pill label="Acqua" value={pct(best.hydration, 0)} />
         <Pill label="Sale" value={pct(best.salt)} />
         <Pill label="Olio" value={pct(best.fat)} />
-        <Pill label={best.yeastType === "dry" ? "Secco" : best.yeastType === "none" ? "Lievito" : "Fresco"} value={best.yeastType === "none" ? "madre" : pctYeast(best.yeast)} />
+        <Pill
+          label={best.yeastType === "dry" ? "Secco" : best.yeastType === "none" ? "Lievito" : "Fresco"}
+          value={best.yeastType === "none" ? "madre" : g ? fmtYeast(yeastGrams(g.totalFlour, best.yeast)) : pctYeast(best.yeast)}
+        />
       </dl>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button type="button" size="sm" className="rounded-full" disabled={same} onClick={use}>

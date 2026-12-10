@@ -7,8 +7,9 @@ import { NumberField } from "@/components/form/NumberField";
 import { SelectField } from "@/components/form/SelectField";
 import { PREFERMENT_TYPES, type Preferment } from "@/domain/model";
 import { PREFERMENT_PRESETS, PREFERMENT_TIMINGS, isSourdough } from "@/domain/presets";
-import { fmt, fmtGrams } from "@/domain/format";
+import { fmt } from "@/domain/format";
 import { formatScheduleTime } from "@/domain/programma";
+import { gramsFromRecipe, prefermentYeastPercentFromGrams } from "@/domain/ricetta";
 import { useDoughAnalysis, useDoughStore } from "@/state/doughStore";
 import { cn } from "@/lib/utils";
 
@@ -42,7 +43,12 @@ export function PrefermentCard({ preferment: p }: { preferment: Preferment }) {
   const preset = PREFERMENT_PRESETS[p.type];
   const name = preset.label.toLowerCase();
   const words = WORDS[p.type];
-  const mainBlend = useDoughStore((s) => s.dough.flourBlend);
+  const dough = useDoughStore((s) => s.dough);
+  const mainBlend = dough.flourBlend;
+  // farina esatta della ricetta (non quella arrotondata della composizione), così i grammi tornano precisi
+  const pfFlour = gramsFromRecipe(dough)?.preferments.find((x) => x.id === p.id)?.flour ?? 0;
+  // grammi di lievito con 2 decimali al massimo (es. 4,5 g)
+  const yeastGrams = pfFlour > 0 ? Math.round(pfFlour * (p.yeastPercent ?? 0)) / 100 : null;
   // "Miscela propria" resta selezionata anche mentre è ancora vuota (finché il pizzaiolo sceglie le farine).
   const [ownEmpty, setOwnEmpty] = useState(false);
   const ownBlend = p.flourBlend.length > 0 || ownEmpty;
@@ -75,10 +81,15 @@ export function PrefermentCard({ preferment: p }: { preferment: Preferment }) {
         {!sourdough && (
           <NumberField
             label="Lievito fresco"
-            unit="%"
-            value={p.yeastPercent}
-            onChange={(v) => update(p.id, { yeastPercent: v })}
-            hint={preset.yeastHint || `sulla farina del ${words.short}`}
+            unit="g"
+            value={yeastGrams}
+            disabled={pfFlour <= 0}
+            onChange={(v) => update(p.id, { yeastPercent: prefermentYeastPercentFromGrams(dough, p.id, v) })}
+            hint={
+              pfFlour <= 0
+                ? "scrivi prima quanto impasto"
+                : `= ${fmt(p.yeastPercent ?? 0, (p.yeastPercent ?? 0) < 0.1 ? 3 : 2)} % sulla farina del ${words.short}${preset.yeastHint ? ` · ${preset.yeastHint}` : ""}`
+            }
           />
         )}
       </div>
@@ -125,7 +136,11 @@ export function PrefermentCard({ preferment: p }: { preferment: Preferment }) {
           <dl className="grid grid-cols-3 gap-2 text-center text-sm tabular-nums">
             <Weight label="Farina" value={`${fmt(breakdown.flour)} g`} />
             <Weight label="Acqua" value={`${fmt(breakdown.water)} g`} />
-            {sourdough ? <Weight label="Totale" value={`${fmt(breakdown.flour + breakdown.water)} g`} /> : <Weight label="Lievito" value={`${fmtGrams(breakdown.yeast)} g`} />}
+            {sourdough ? (
+              <Weight label="Totale" value={`${fmt(breakdown.flour + breakdown.water)} g`} />
+            ) : (
+              <Weight label="Lievito" value={`${fmt(breakdown.yeast, breakdown.yeast < 10 ? 2 : 1)} g`} />
+            )}
           </dl>
         </div>
       )}

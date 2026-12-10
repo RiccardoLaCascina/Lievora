@@ -98,6 +98,36 @@ export function gramsFromRecipe(d: Dough): RecipeGrams | null {
   };
 }
 
+/*
+  Lievito scritto in GRAMMI → percentuale da salvare (così, cambiando i panetti, i grammi scalano).
+  Il lievito sta anche nel peso totale, quindi la farina cambia un poco con lui:
+    G = T·k / (D + k)   →   k = G·D / (T − G)
+  con T peso totale, D il resto del divisore (1 + idratazione + sale + …) e k il lievito per grammo di farina totale.
+*/
+function yeastFractionForGrams(d: Dough, wanted: number, current: number): number | null {
+  const g = gramsFromRecipe(d);
+  if (!g || g.totalFlour <= 0 || wanted < 0 || wanted >= g.targetWeight) return null;
+  const rest = g.targetWeight / g.totalFlour - current;
+  return (wanted * rest) / (g.targetWeight - wanted);
+}
+
+/** % di lievito dell'impasto che dà esattamente `wanted` grammi in vasca. null se manca il peso dell'impasto. */
+export function yeastPercentFromGrams(d: Dough, wanted: number | null): number | null {
+  if (wanted == null) return null;
+  const k = yeastFractionForGrams(d, wanted, d.yeastType === "none" ? 0 : grams(d.recipe.yeast) / 100);
+  return k == null ? null : k * 100;
+}
+
+/** % di lievito sulla farina del prefermento che dà `wanted` grammi. null se non si può calcolare. */
+export function prefermentYeastPercentFromGrams(d: Dough, id: string, wanted: number | null): number | null {
+  if (wanted == null) return null;
+  const p = d.preferments.find((x) => x.id === id);
+  const share = p ? prefermentFlourShare(p) : 0;
+  if (!p || share <= 0) return null;
+  const k = yeastFractionForGrams(d, wanted, (share * grams(p.yeastPercent)) / 100);
+  return k == null ? null : (k / share) * 100;
+}
+
 /** Riscrive i grammi in vasca a partire dalla ricetta in percentuale (le ricette a grammi restano come sono). */
 export function applyRecipe(d: Dough): Dough {
   if (d.recipe.mode !== "percent") return d;

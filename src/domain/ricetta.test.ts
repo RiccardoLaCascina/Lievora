@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DoughSchema, type Dough } from "./model";
 import { createDefaultDough, createPreferment } from "./presets";
 import { computeComposition } from "./impasto";
-import { applyRecipe, gramsFromRecipe, toPercentRecipe } from "./ricetta";
+import { applyRecipe, gramsFromRecipe, prefermentYeastPercentFromGrams, toPercentRecipe, yeastPercentFromGrams } from "./ricetta";
 import { recommendRecipe } from "./consigliata";
 import type { Trial } from "./prova";
 
@@ -93,5 +93,36 @@ describe("ricetta consigliata dal diario", () => {
 
   it("senza prove valutate non consiglia niente", () => {
     expect(recommendRecipe([], { ambientTemp: 24, totalHours: 30, flourIds: [] })).toBeNull();
+  });
+});
+
+describe("lievito scritto in grammi", () => {
+  it("3,5 g in vasca diventano la % giusta e restano 3,5 g", () => {
+    const d = base();
+    const yeast = yeastPercentFromGrams(d, 3.5);
+    const now = applyRecipe({ ...d, recipe: { ...d.recipe, yeast } });
+    const g = gramsFromRecipe(now)!;
+    expect((g.totalFlour * yeast!) / 100).toBeCloseTo(3.5, 6);
+    expect(g.targetWeight).toBe(1680);
+  });
+
+  it("raddoppiando i panetti raddoppiano anche i grammi", () => {
+    const d = base();
+    const yeast = yeastPercentFromGrams(d, 3.5);
+    const doubled = applyRecipe({ ...d, recipe: { ...d.recipe, yeast, pieces: 12 } });
+    expect(doubled.yeast).toBeCloseTo(7, 1);
+  });
+
+  it("biga: 5 g di lievito fresco sulla sua farina", () => {
+    const d = base({ preferments: [{ ...createPreferment("biga"), id: "b" }] });
+    const yp = prefermentYeastPercentFromGrams(d, "b", 5);
+    const now = applyRecipe({ ...d, preferments: d.preferments.map((p) => ({ ...p, yeastPercent: yp })) });
+    expect(gramsFromRecipe(now)!.preferments[0]!.yeast).toBeCloseTo(5, 6);
+    expect(gramsFromRecipe(now)!.targetWeight).toBe(1680);
+  });
+
+  it("senza peso dell'impasto non si può calcolare", () => {
+    const d = base({ pieceWeight: null });
+    expect(yeastPercentFromGrams(d, 3)).toBeNull();
   });
 });
